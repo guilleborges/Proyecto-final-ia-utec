@@ -1,0 +1,8 @@
+{
+  "webhook_url": "http://127.0.0.1:5678/webhook/consultas",
+  "inbox_dir": "inbox",
+  "state_file": "data/state.json",
+  "timeout_seconds": 90,
+  "max_attempts": 2,
+  "retry_wait_seconds": 2
+}
