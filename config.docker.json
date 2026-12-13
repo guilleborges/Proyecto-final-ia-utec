@@ -1,8 +1,0 @@
-{
-  "webhook_url": "http://n8n:5678/webhook/consultas-horizonte",
-  "inbox_dir": "inbox",
-  "state_file": "data/state.json",
-  "timeout_seconds": 90,
-  "max_attempts": 2,
-  "retry_wait_seconds": 2
-}

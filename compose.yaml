@@ -1,61 +1,28 @@
-# Centro Horizonte: n8n + procesador de consultas.
-# Uso (desde esta carpeta):  docker compose up -d     (o doble clic en iniciar.bat)
-#
-# 1. n8n-setup   carga la credencial de Gemini e importa/publica el workflow.
-# 2. n8n         queda prendido en http://localhost:5678
-# 3. procesador  procesa inbox/ una vez y guarda data/state.json
-
 services:
-  n8n-setup:
-    image: docker.n8n.io/n8nio/n8n
-    entrypoint: ["/bin/sh", "/setup/setup.sh"]
-    environment:
-      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
-      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-3.5-flash-lite}
-      - REIMPORTAR_WORKFLOW=${REIMPORTAR_WORKFLOW:-0}
-    volumes:
-      - n8n_data:/home/node/.n8n
-      - ./n8n:/setup:ro
-      - ./knowledge:/files/knowledge:ro
-    restart: "no"
-
   n8n:
-    image: docker.n8n.io/n8nio/n8n
+    image: docker.n8n.io/n8nio/n8n:2.46.5
     restart: unless-stopped
-    depends_on:
-      n8n-setup:
-        condition: service_completed_successfully
     ports:
-      - "5678:5678"
+      - "127.0.0.1:${N8N_LOCAL_PORT:-5678}:5678"
     environment:
-      - GENERIC_TIMEZONE=America/Montevideo
-      - TZ=America/Montevideo
-      # n8n corta cada ejecución a los 60 s; el procesador espera 90 s.
-      - EXECUTIONS_TIMEOUT=60
-      # Los nodos de archivos solo pueden leer dentro de /files.
-      - N8N_RESTRICT_FILE_ACCESS_TO=/files
+      N8N_HOST: localhost
+      N8N_PORT: "5678"
+      N8N_PROTOCOL: http
+      GENERIC_TIMEZONE: America/Montevideo
+      TZ: America/Montevideo
+      N8N_RESTRICT_FILE_ACCESS_TO: /files/knowledge
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+      EXECUTIONS_TIMEOUT: "60"
+      EXECUTIONS_TIMEOUT_MAX: "60"
+      EXECUTIONS_DATA_SAVE_ON_PROGRESS: "true"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5678/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 20s
     volumes:
       - n8n_data:/home/node/.n8n
-      # ./knowledge/knowledge_base.md -> /files/knowledge/knowledge_base.md
       - ./knowledge:/files/knowledge:ro
-    healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://localhost:5678/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
-      interval: 5s
-      timeout: 5s
-      retries: 30
-
-  procesador:
-    image: python:3.12-slim
-    working_dir: /app
-    command: ["sh", "-c", "sleep 5 && python processor.py --config config.docker.json"]
-    depends_on:
-      n8n:
-        condition: service_healthy
-    volumes:
-      - ./:/app
-    restart: "no"
-
 volumes:
   n8n_data:
-    # El mismo volumen que ya usabas: workflows, usuarios y credenciales.
-    name: n8n_data
