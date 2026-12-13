@@ -1,5 +1,5 @@
 {
-  "webhook_url": "http://127.0.0.1:5678/webhook/consultas",
+  "webhook_url": "http://127.0.0.1:5678/webhook/consultas-horizonte",
   "inbox_dir": "inbox",
   "state_file": "data/state.json",
   "timeout_seconds": 90,

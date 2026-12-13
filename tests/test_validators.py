@@ -46,6 +46,7 @@ class TestValidators(unittest.TestCase):
     def test_validate_response_resolved_ok(self):
         payload = {
             "id": "q-001",
+            "category": "calendario",
             "status": "resolved",
             "answer": "Las clases comienzan en marzo.",
             "reason": None,
@@ -56,6 +57,7 @@ class TestValidators(unittest.TestCase):
     def test_validate_response_needs_review_ok(self):
         payload = {
             "id": "q-002",
+            "category": "calendario",
             "status": "needs_review",
             "answer": None,
             "reason": "La consulta pide una excepción no contemplada en la guía.",
@@ -66,6 +68,7 @@ class TestValidators(unittest.TestCase):
     def test_validate_response_rejects_error_status_from_n8n(self):
         payload = {
             "id": "q-003",
+            "category": "calendario",
             "status": "error",
             "answer": None,
             "reason": "Fallo interno",
@@ -76,6 +79,7 @@ class TestValidators(unittest.TestCase):
     def test_validate_response_rejects_mismatched_id(self):
         payload = {
             "id": "q-999",
+            "category": "calendario",
             "status": "resolved",
             "answer": "Respuesta",
             "reason": None,
@@ -83,15 +87,28 @@ class TestValidators(unittest.TestCase):
         }
         self.assertIsNotNone(validate_response(payload, "q-001"))
 
+    def test_validate_response_rejects_invalid_category(self):
+        payload = {
+            "id": "q-001",
+            "category": "deportes",
+            "status": "resolved",
+            "answer": "Respuesta",
+            "reason": None,
+            "sources": ["calendario"],
+        }
+        self.assertIsNotNone(validate_response(payload, "q-001"))
+
     def test_validate_response_rejects_missing_or_extra_fields(self):
         missing_field = {
             "id": "q-001",
+            "category": "calendario",
             "status": "resolved",
             "answer": "Respuesta",
             "sources": ["doc"],
         }
         extra_field = {
             "id": "q-001",
+            "category": "calendario",
             "status": "resolved",
             "answer": "Respuesta",
             "reason": None,
@@ -104,6 +121,7 @@ class TestValidators(unittest.TestCase):
     def test_validate_response_rejects_resolved_without_sources_or_answer(self):
         no_sources = {
             "id": "q-001",
+            "category": "calendario",
             "status": "resolved",
             "answer": "Respuesta válida",
             "reason": None,
@@ -111,6 +129,7 @@ class TestValidators(unittest.TestCase):
         }
         no_answer = {
             "id": "q-001",
+            "category": "calendario",
             "status": "resolved",
             "answer": "   ",
             "reason": None,
@@ -122,6 +141,7 @@ class TestValidators(unittest.TestCase):
     def test_validate_response_rejects_needs_review_without_reason(self):
         payload = {
             "id": "q-001",
+            "category": "calendario",
             "status": "needs_review",
             "answer": None,
             "reason": "",

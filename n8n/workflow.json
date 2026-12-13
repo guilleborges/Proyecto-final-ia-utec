@@ -1,0 +1,226 @@
+{
+  "id": "hzConsultas00001",
+  "name": "Centro Horizonte - Consultas",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "consultas-horizonte",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "5f6c2f1e-3d0a-4b8e-9c1a-7e2b4d6f8a01"
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "/files/knowledge/knowledge_base.md",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "name": "Leer documentación",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "text",
+        "binaryPropertyName": "data",
+        "destinationKey": "data",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0003-4000-8000-000000000003",
+      "name": "Extraer texto",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Sos el asistente de consultas del Centro Horizonte, una institución educativa.\nTu única fuente de información es la DOCUMENTACIÓN que aparece más abajo. No uses conocimiento externo ni inventes datos.\n\nPOLÍTICA DE RESPUESTA\n1. Separá la consulta en cada una de sus preguntas.\n2. Usá \"resolved\" solo si TODAS las preguntas se responden con información explícita de la documentación y ninguna requiere una gestión humana.\n3. Usá \"needs_review\" si falta información, la consulta es ambigua, está fuera de alcance o la documentación indica que la gestiona una persona.\n4. Si hay varias preguntas y alguna requiere revisión, derivá la consulta completa y explicá en \"reason\" qué parte no se pudo resolver y por qué.\n5. Una negación explícita de la documentación sí permite responder. La ausencia de información NO permite afirmar que algo no existe o no estará disponible: en ese caso usá \"needs_review\".\n6. Si hay varios temas, elegí la categoría principal.\n\nFORMATO DE SALIDA\nDevolvé ÚNICAMENTE un objeto JSON, sin texto adicional y sin bloques de código, con exactamente estos campos:\n{\n  \"id\": \"<el id recibido, idéntico>\",\n  \"category\": \"institucion\" | \"cursos\" | \"inscripciones\" | \"horarios\" | \"calendario\" | \"certificaciones\" | \"fuera_de_alcance\",\n  \"status\": \"resolved\" | \"needs_review\",\n  \"answer\": \"<respuesta en español, clara y breve>\" o null,\n  \"reason\": null o \"<motivo de la derivación>\",\n  \"sources\": [\"<secciones usadas>\"]\n}\nReglas de coherencia:\n- Si status es \"resolved\": \"answer\" es un texto no vacío, \"reason\" es null y \"sources\" tiene al menos una sección.\n- Si status es \"needs_review\": \"answer\" es null y \"reason\" es un texto no vacío.\n- \"sources\" solo puede contener: institucion, cursos, inscripciones, calendario, certificaciones. Sin duplicados.\n- En \"needs_review\", \"sources\" lleva las secciones que justifican la derivación; puede estar vacía si la consulta está fuera del alcance de la documentación.\n\nDOCUMENTACIÓN\n<<<\n{{ $('Extraer texto').first().json.data }}\n>>>\n\nCONSULTA\nid: {{ $('Webhook').first().json.body.id }}\ntexto: {{ $('Webhook').first().json.body.question }}"
+      },
+      "id": "a1b2c3d4-0004-4000-8000-000000000004",
+      "name": "Gemini: clasificar y responder",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        660,
+        300
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "modelName": "models/__GEMINI_MODEL__",
+        "options": {
+          "temperature": 0
+        }
+      },
+      "id": "a1b2c3d4-0005-4000-8000-000000000005",
+      "name": "Modelo Gemini",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        660,
+        520
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "hzGeminiCred0001",
+          "name": "Gemini Horizonte"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Convierte la salida de Gemini en el JSON del contrato.\n// No corrige la lógica de status/answer/reason: eso lo valida Python.\nconst recibido = $('Webhook').first().json.body;\nlet texto = String($input.first().json.text ?? '').trim();\n\n// A veces el modelo envuelve el JSON en ```json ... ```\ntexto = texto.replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/, '');\n\nlet datos;\ntry {\n  datos = JSON.parse(texto);\n} catch (e) {\n  throw new Error('Gemini no devolvió un JSON válido: ' + texto.slice(0, 200));\n}\n\nconst fuentes = Array.isArray(datos.sources) ? [...new Set(datos.sources)] : datos.sources;\n\nreturn [{\n  json: {\n    id: recibido.id,\n    category: datos.category,\n    status: datos.status,\n    answer: datos.answer ?? null,\n    reason: datos.reason ?? null,\n    sources: fuentes,\n  },\n}];"
+      },
+      "id": "a1b2c3d4-0006-4000-8000-000000000006",
+      "name": "Armar respuesta (contrato)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        200
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "a1b2c3d4-0007-4000-8000-000000000007",
+      "name": "Responder resultado",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1240,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ error: 'Fallo en el workflow', detalle: $json.error ?? null }) }}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "id": "a1b2c3d4-0008-4000-8000-000000000008",
+      "name": "Responder error (502)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1240,
+        440
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Leer documentación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer documentación": {
+      "main": [
+        [
+          {
+            "node": "Extraer texto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extraer texto": {
+      "main": [
+        [
+          {
+            "node": "Gemini: clasificar y responder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Modelo Gemini": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Gemini: clasificar y responder",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini: clasificar y responder": {
+      "main": [
+        [
+          {
+            "node": "Armar respuesta (contrato)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error (502)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar respuesta (contrato)": {
+      "main": [
+        [
+          {
+            "node": "Responder resultado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error (502)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false
+}

@@ -45,6 +45,7 @@ def save_state(path, state):
     Si algo falla a mitad de camino, el archivo anterior queda intacto.
     """
     directory = os.path.dirname(os.path.abspath(path))
+    os.makedirs(directory, exist_ok=True)  # por ejemplo, data/ la primera vez
     fd, temp_path = tempfile.mkstemp(prefix=".state-", suffix=".tmp", dir=directory)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as file:

@@ -1,7 +1,16 @@
 from typing import Any
 
 ALLOWED_STATUSES = {"resolved", "needs_review"}
-REQUIRED_FIELDS = {"id", "status", "answer", "reason", "sources"}
+ALLOWED_CATEGORIES = {
+    "institucion",
+    "cursos",
+    "inscripciones",
+    "horarios",
+    "calendario",
+    "certificaciones",
+    "fuera_de_alcance",
+}
+REQUIRED_FIELDS = {"id", "category", "status", "answer", "reason", "sources"}
 
 
 def validate_query(text: str | None) -> str | None:
@@ -34,6 +43,10 @@ def validate_response(data: Any, expected_id: str) -> str | None:
 
     if not isinstance(data["id"], str) or data["id"] != expected_id:
         return f"El id recibido ({data.get('id')!r}) no coincide con el esperado ({expected_id!r})."
+
+    category = data["category"]
+    if not isinstance(category, str) or category not in ALLOWED_CATEGORIES:
+        return f"Categoría inválida recibida desde n8n: {category!r}."
 
     status = data["status"]
     if not isinstance(status, str) or status not in ALLOWED_STATUSES:

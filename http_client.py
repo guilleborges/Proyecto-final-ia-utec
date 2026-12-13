@@ -33,9 +33,10 @@ class WebhookError(Exception):
     retryable indica si tiene sentido volver a intentar en esta ejecución.
     """
 
-    def __init__(self, message: str, retryable: bool = False):
+    def __init__(self, message: str, retryable: bool = False, attempts: int = 1):
         super().__init__(message)
         self.retryable = retryable
+        self.attempts = attempts  # cuántos intentos se hicieron antes de fallar
 
 
 def describe_http_error(status: int) -> str:
@@ -99,6 +100,40 @@ def call_n8n(webhook_url: str, payload: dict, timeout: float = 90) -> dict:
     return result
 
 
+def send_counting_attempts(
+    webhook_url: str,
+    payload: dict,
+    timeout: float = 90,
+    max_attempts: int = 2,
+    wait_seconds: float = 2,
+) -> tuple[dict, int]:
+    """Envía una consulta con un número limitado de intentos.
+
+    Devuelve (respuesta, intentos_usados).
+    - Si el error no es reintentable (por ejemplo 404), corta enseguida.
+    - Si se agotan los intentos, lanza el último WebhookError, indicando
+      cuántos intentos se hicieron (en el mensaje y en exc.attempts).
+    """
+    if max_attempts < 1:
+        raise ValueError("max_attempts debe ser al menos 1")
+
+    for attempt in range(1, max_attempts + 1):
+        try:
+            return call_n8n(webhook_url, payload, timeout=timeout), attempt
+        except WebhookError as exc:
+            last_attempt = attempt == max_attempts
+            if not exc.retryable or last_attempt:
+                raise WebhookError(
+                    f"{exc} (intento {attempt} de {max_attempts})",
+                    retryable=exc.retryable,
+                    attempts=attempt,
+                ) from exc
+            time.sleep(wait_seconds)
+
+    # No debería llegar acá: el bucle siempre devuelve o lanza.
+    raise WebhookError("No se pudo enviar la consulta", attempts=max_attempts)
+
+
 def send_with_retries(
     webhook_url: str,
     payload: dict,
@@ -106,27 +141,8 @@ def send_with_retries(
     max_attempts: int = 2,
     wait_seconds: float = 2,
 ) -> dict:
-    """Envía una consulta con un número limitado de intentos.
-
-    - Si un intento sale bien, devuelve la respuesta.
-    - Si el error no es reintentable (por ejemplo 404), corta enseguida.
-    - Si se agotan los intentos, lanza el último WebhookError, indicando
-      cuántos intentos se hicieron.
-    """
-    if max_attempts < 1:
-        raise ValueError("max_attempts debe ser al menos 1")
-
-    for attempt in range(1, max_attempts + 1):
-        try:
-            return call_n8n(webhook_url, payload, timeout=timeout)
-        except WebhookError as exc:
-            last_attempt = attempt == max_attempts
-            if not exc.retryable or last_attempt:
-                raise WebhookError(
-                    f"{exc} (intento {attempt} de {max_attempts})",
-                    retryable=exc.retryable,
-                ) from exc
-            time.sleep(wait_seconds)
-
-    # No debería llegar acá: el bucle siempre devuelve o lanza.
-    raise WebhookError("No se pudo enviar la consulta")
+    """Igual que send_counting_attempts, pero devuelve solo la respuesta."""
+    response, _ = send_counting_attempts(
+        webhook_url, payload, timeout, max_attempts, wait_seconds
+    )
+    return response
