@@ -81,6 +81,15 @@ python processor.py
 - Las consultas en `error` se reintentan en la próxima ejecución.
 - Para procesar una consulta nueva, agregar `inbox/consulta_XXX.txt` y volver a ejecutar.
 
+Para escribir las preguntas en la terminal y ver cada respuesta en el momento:
+
+```powershell
+python processor.py --preguntar
+```
+
+No lee `inbox/`. Cada pregunta sigue el mismo recorrido y se guarda en `data/state.json`
+con un id propio (`pregunta_001`, `pregunta_002`…). Para salir, Enter sin escribir nada.
+
 Códigos de salida: `0` todo bien, `1` alguna consulta quedó en `error`,
 `2` configuración inválida, `3` archivo de estado corrupto (no se modifica),
 `4` no se pudo guardar el estado.
@@ -95,16 +104,30 @@ Pruebas unitarias (no necesitan n8n):
 python -m unittest discover -s tests -v
 ```
 
-Las pruebas de integración, los casos propios y la comparación antes/después
-están en [docs/pruebas.md](docs/pruebas.md). Para las pruebas que alteran el
-archivo de estado, trabajar sobre una copia de `data/state.json`.
+Las pruebas de integración, los casos propios (`consulta_013` a `consulta_016`),
+las comprobaciones técnicas y la comparación antes/después están en
+[docs/pruebas.md](docs/pruebas.md).
+
+Para repetir el conjunto completo desde cero sin perder los resultados actuales:
+
+```powershell
+Copy-Item data/state.json data/state_respaldo.json
+Remove-Item data/state.json
+python processor.py
+```
+
+Para las pruebas que alteran el estado (archivo corrupto, fallo de conexión),
+usar una copia y otro archivo de configuración: `python processor.py --config <copia>/config.json`.
 
 ## Limitaciones conocidas
 
-- Python valida el contrato JSON, no si la respuesta está bien fundamentada: eso se revisa en las pruebas.
+- Python valida el contrato JSON, no si la respuesta está bien fundamentada; eso se revisó a mano en las pruebas.
+- Una respuesta que incumple el contrato se intenta una vez por ejecución y se reintenta en la
+  siguiente; con temperatura 0 el modelo suele repetir el mismo fallo.
+- En la línea de base, Gemini confundió "no hay información publicada" con "no". El prompt actual lo
+  corrige en las 16 consultas probadas, pero consultas reformuladas podrían volver a fallar.
 - Depende de la cuota gratuita de Gemini; si se supera, las consultas quedan en `error` hasta la próxima ejecución.
 - El procesamiento empieza al ejecutar el programa; no vigila la carpeta `inbox/`.
-- Las respuestas de Gemini pueden variar entre ejecuciones aunque la consulta sea la misma.
 
 ## Documentación
 

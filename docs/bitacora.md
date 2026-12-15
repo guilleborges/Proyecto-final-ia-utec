@@ -133,3 +133,22 @@
 ### Acuerdos y próximos pasos
 * Realizar la demostración de los componentes locales desde la computadora de Victoria durante la defensa.
 * Preparar la presentación y el guion con los puntos clave del proyecto para el martes.
+
+---
+
+## Registro técnico — 13 de diciembre de 2026: pruebas y corrección del workflow
+
+* **Propósito:** probar el sistema completo con las 12 consultas y corregir los desvíos.
+* **Línea de base:** 10 `resolved`, 0 `needs_review`, 2 `error`.
+* **Causas encontradas:** las reglas del prompt no separaban "la documentación dice que no" de "la documentación no lo dice", y el nodo `Code` rechazaba respuestas en las que Gemini omitía `sources`.
+* **Cambios:** se ajustaron las reglas del prompt y el nodo `Code` en `workflow.json`. Se agregaron cuatro casos propios (`consulta_013` a `consulta_016`).
+* **Resultado:** 8 `resolved`, 4 `needs_review`, 0 `error` en las 12 originales. Los cuatro casos propios dieron lo esperado. Detalle en `docs/pruebas.md`.
+
+---
+
+## Registro técnico — 15 de diciembre de 2026: consulta interactiva
+
+* **Propósito:** facilitar el uso del sistema y preparar la defensa.
+* **Cambios:** opción `--preguntar` en `processor.py`, para escribir una consulta en la terminal y ver la respuesta en el momento. Dos pruebas nuevas en `tests/test_processor.py`.
+* **Decisión:** reutilizar `process_query`. La lectura desde `inbox/` no cambió.
+* **Resultado:** 40 pruebas unitarias correctas y tres consultas reales con la respuesta esperada.

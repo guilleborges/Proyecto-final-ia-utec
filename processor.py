@@ -2,7 +2,11 @@
 
 Uso:
     python processor.py
+    python processor.py --preguntar
     python processor.py --config otra_config.json
+
+Con --preguntar, las consultas se escriben en la terminal en vez de leerse de
+inbox/. El recorrido es el mismo y las respuestas se guardan en el mismo estado.
 
 Este módulo solo coordina. Cada tarea la hace otro módulo:
 - config_loader: lee y valida config.json.
@@ -115,10 +119,55 @@ def run(config: dict) -> int:
     return 1 if summary["error"] else 0
 
 
+def next_question_id(state: dict) -> str:
+    """Devuelve el primer id pregunta_NNN que todavía no se usó."""
+    number = 1
+    while f"pregunta_{number:03d}" in state:
+        number += 1
+    return f"pregunta_{number:03d}"
+
+
+def ask_in_terminal(config: dict) -> int:
+    """Lee preguntas del teclado, muestra cada respuesta y la guarda en el estado."""
+    state_path = config["state_file"]
+
+    try:
+        state = load_state(state_path)
+    except StateFileError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        print("El archivo no se modificó. Revisalo o renombralo y volvé a ejecutar.", file=sys.stderr)
+        return 3
+
+    print("Escribí una pregunta y apretá Enter. Para salir, Enter sin escribir nada.")
+    while True:
+        try:
+            text = input("\nTu pregunta: ").strip()
+        except (EOFError, KeyboardInterrupt):
+            return 0
+        if not text:
+            return 0
+
+        item = QueryItem(id=next_question_id(state), text=text)
+        status = process_query(item, config, state)
+        try:
+            save_state(state_path, state)
+        except OSError as exc:
+            print(f"ERROR: no se pudo guardar el estado: {exc}", file=sys.stderr)
+            return 4
+
+        entry = state[item.id]
+        print(f"[{status}] {entry['answer'] or entry['reason']}")
+        if entry["sources"]:
+            print(f"Fuentes: {', '.join(entry['sources'])}")
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Procesa las consultas del Centro Horizonte.")
     parser.add_argument(
         "--config", default=DEFAULT_CONFIG_PATH, help="ruta del archivo de configuración"
+    )
+    parser.add_argument(
+        "--preguntar", action="store_true", help="escribir las preguntas en la terminal"
     )
     args = parser.parse_args(argv)
 
@@ -128,7 +177,7 @@ def main(argv=None) -> int:
         print(f"ERROR de configuración: {exc}", file=sys.stderr)
         return 2
 
-    return run(config)
+    return ask_in_terminal(config) if args.preguntar else run(config)
 
 
 if __name__ == "__main__":

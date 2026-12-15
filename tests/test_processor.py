@@ -15,6 +15,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -193,6 +194,28 @@ class ProcessorTests(unittest.TestCase):
         self.assertEqual(state_file.read_text(encoding="utf-8"), "{ roto")
         self.assertEqual(self.server.received, [])
         self.assertIn("ERROR", err)
+
+    def ask(self, *questions):
+        out = io.StringIO()
+        with mock.patch("builtins.input", side_effect=[*questions, ""]), redirect_stdout(out):
+            code = processor.main(["--config", str(self.config_path), "--preguntar"])
+        return code, out.getvalue()
+
+    def test_preguntar_muestra_la_respuesta_y_la_guarda(self):
+        self.add_query("consulta_001", "No se tiene que enviar")
+        code, out = self.ask("¿Cómo me inscribo?", "¿Y después?")
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            [p["question"] for p in self.server.received], ["¿Cómo me inscribo?", "¿Y después?"]
+        )
+        self.assertIn("[resolved] Las inscripciones se hacen en línea.", out)
+        self.assertEqual(list(self.state()), ["pregunta_001", "pregunta_002"])
+
+    def test_preguntar_muestra_el_motivo_si_se_deriva(self):
+        self.server.answer = needs_review
+        _, out = self.ask("Quiero un certificado especial")
+        self.assertIn("[needs_review] Pide una excepción que gestiona una persona.", out)
+        self.assertEqual(self.state()["pregunta_001"]["status"], "needs_review")
 
     def test_config_invalida(self):
         self.config_path.write_text("no es json", encoding="utf-8")
